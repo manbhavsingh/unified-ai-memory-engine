@@ -14,7 +14,7 @@ Can a hybrid memory architecture balance answer quality, latency, token usage, a
 
 ## Current status
 
-Project setup. Implementation has not started. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [TASKS.md](TASKS.md).
+The first implementation slice is in progress on the `feat/document-ingestion` branch: PDF/TXT/Markdown parsing, deterministic chunking, and SQLite persistence. Tests and CI have been added; the first CI run will validate this slice. See [PROJECT_STATUS.md](PROJECT_STATUS.md), [TASKS.md](TASKS.md), and [docs/ingestion.md](docs/ingestion.md).
 
 ## Planned stack
 

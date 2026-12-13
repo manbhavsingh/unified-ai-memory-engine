@@ -5,11 +5,11 @@
 - [x] Implement PDF, TXT, and Markdown parsing.
 - [x] Implement deterministic chunking with source offsets/metadata.
 - [x] Persist documents and chunks in SQLite.
-- [ ] Implement BM25/SQLite FTS5 retrieval.
+- [x] Implement SQLite FTS5/BM25 keyword retrieval (expanded CI validation pending).
 - [ ] Add optional small-model vector retrieval behind an interface.
 - [ ] Implement answer generation adapter and mock provider.
 - [ ] Return source-grounded answers with document/chunk references.
-- [x] Add unit and integration tests; Python 3.11 CI run passed.
+- [x] Add unit and integration tests; ingestion-only Python 3.11 CI run passed.
 
 ## Week 2 — Stable context
 - [ ] Add stable/dynamic document classification metadata.

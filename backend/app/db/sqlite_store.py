@@ -36,6 +36,9 @@ class SQLiteStore:
 
     def _initialize(self) -> None:
         with self._connect() as connection:
+            fts_existed = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'chunks_fts'"
+            ).fetchone() is not None
             connection.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS documents (
@@ -68,8 +71,33 @@ class SQLiteStore:
 
                 CREATE INDEX IF NOT EXISTS idx_chunks_document
                     ON chunks(document_id, document_version);
+
+                CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts
+                    USING fts5(text, content = 'chunks', content_rowid = 'rowid');
+
+                CREATE TRIGGER IF NOT EXISTS chunks_ai AFTER INSERT ON chunks BEGIN
+                    INSERT INTO chunks_fts(rowid, text) VALUES (new.rowid, new.text);
+                END;
+
+                CREATE TRIGGER IF NOT EXISTS chunks_ad AFTER DELETE ON chunks BEGIN
+                    INSERT INTO chunks_fts(chunks_fts, rowid, text)
+                    VALUES ('delete', old.rowid, old.text);
+                END;
+
+                CREATE TRIGGER IF NOT EXISTS chunks_au AFTER UPDATE ON chunks BEGIN
+                    INSERT INTO chunks_fts(chunks_fts, rowid, text)
+                    VALUES ('delete', old.rowid, old.text);
+                    INSERT INTO chunks_fts(rowid, text) VALUES (new.rowid, new.text);
+                END;
                 """
             )
+            if not fts_existed:
+                try:
+                    connection.execute("INSERT INTO chunks_fts(chunks_fts) VALUES ('rebuild')")
+                except sqlite3.OperationalError as exc:
+                    raise RuntimeError(
+                        "This Python SQLite build does not support FTS5."
+                    ) from exc
 
     def save_document(
         self,
@@ -177,6 +205,26 @@ class SQLiteStore:
 
         with self._connect() as connection:
             rows = connection.execute(query, parameters).fetchall()
+        return [dict(row) for row in rows]
+
+    def search_fts(self, match_query: str, limit: int) -> list[dict[str, object]]:
+        """Return FTS5 matches ordered by BM25 relevance (lower is better)."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT
+                    c.chunk_id, c.document_id, c.document_version, c.chunk_index,
+                    c.text, c.start_offset, c.end_offset, c.page_start, c.page_end,
+                    d.title, d.source_path, bm25(chunks_fts) AS score
+                FROM chunks_fts
+                JOIN chunks AS c ON c.rowid = chunks_fts.rowid
+                JOIN documents AS d ON d.document_id = c.document_id
+                WHERE chunks_fts MATCH ?
+                ORDER BY score ASC, c.document_id, c.chunk_index
+                LIMIT ?
+                """,
+                (match_query, limit),
+            ).fetchall()
         return [dict(row) for row in rows]
 
     @staticmethod

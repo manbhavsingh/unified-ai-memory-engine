@@ -131,7 +131,8 @@ class RAGService:
                 f"version={chunk.document_version} "
                 f"chunk_id={chunk.chunk_id} pages={page_label}\n"
             )
-            remaining = self.max_context_chars - used_chars
+            separator = 2 if blocks else 0
+            remaining = self.max_context_chars - used_chars - separator
             if remaining <= len(header):
                 break
 
@@ -140,7 +141,7 @@ class RAGService:
             block = header + text
             blocks.append(block)
             included.append(chunk)
-            used_chars += len(block)
+            used_chars += separator + len(block)
             if len(text) < len(chunk.text):
                 break
 

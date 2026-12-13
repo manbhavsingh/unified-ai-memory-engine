@@ -14,7 +14,7 @@ Can a hybrid memory architecture balance answer quality, latency, token usage, a
 
 ## Current status
 
-The `feat/document-ingestion` branch contains the first backend slice: PDF/TXT/Markdown parsing, deterministic chunking, SQLite persistence with content versioning, and SQLite FTS5/BM25 keyword retrieval. The ingestion-only test suite passed once on Python 3.11; the expanded FTS5 test suite is awaiting CI validation. See [PROJECT_STATUS.md](PROJECT_STATUS.md), [TASKS.md](TASKS.md), [docs/ingestion.md](docs/ingestion.md), and [docs/retrieval.md](docs/retrieval.md).
+The `feat/document-ingestion` branch contains PDF/TXT/Markdown parsing, deterministic chunking, SQLite persistence with content versioning, and SQLite FTS5/BM25 keyword retrieval. GitHub Actions passed all 18 tests on Python 3.11, including the FTS5 retrieval tests. See [PROJECT_STATUS.md](PROJECT_STATUS.md), [TASKS.md](TASKS.md), [docs/ingestion.md](docs/ingestion.md), and [docs/retrieval.md](docs/retrieval.md).
 
 ## Planned stack
 

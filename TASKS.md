@@ -1,15 +1,15 @@
 # Task Backlog
 
 ## Week 1 — Ingestion and RAG baseline
-- [ ] Define document and chunk schemas.
-- [ ] Implement PDF, TXT, and Markdown parsing.
-- [ ] Implement deterministic chunking with source offsets/metadata.
-- [ ] Persist documents and chunks in SQLite.
+- [x] Define document and chunk schemas.
+- [x] Implement PDF, TXT, and Markdown parsing.
+- [x] Implement deterministic chunking with source offsets/metadata.
+- [x] Persist documents and chunks in SQLite.
 - [ ] Implement BM25/SQLite FTS5 retrieval.
 - [ ] Add optional small-model vector retrieval behind an interface.
 - [ ] Implement answer generation adapter and mock provider.
 - [ ] Return source-grounded answers with document/chunk references.
-- [ ] Add unit and integration tests.
+- [x] Add unit and integration tests (CI validation pending).
 
 ## Week 2 — Stable context
 - [ ] Add stable/dynamic document classification metadata.

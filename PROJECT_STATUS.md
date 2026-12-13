@@ -1,6 +1,6 @@
 # Project Status
 
-**Status:** Week 1 implementation in progress on `feat/document-ingestion`.
+**Status:** Week 1 implementation in progress on `feat/document-ingestion`; draft PR #1 is open.
 
 ## Goal
 Build a hybrid AI memory engine and evaluate RAG, CAG-style context reuse, and hybrid routing under stable, dynamic, mixed, and distractor-heavy workloads.
@@ -22,22 +22,24 @@ Build a hybrid AI memory engine and evaluate RAG, CAG-style context reuse, and h
 - Week 7: ablations and optional learned-memory experiment.
 - Week 8: final report, demo, and reproducibility pass.
 
-## Completed
-- [x] Public repository created by owner.
-- [x] Initial collaboration and research instructions added.
-- [x] Initial document, chunk, and ingestion-result data structures added.
-- [x] PDF, TXT, and Markdown parsing implementation added.
-- [x] Deterministic character chunking with source offsets added.
-- [x] SQLite document/chunk persistence and content versioning added.
-- [x] Unit and integration tests authored.
-- [x] GitHub Actions test workflow added.
-- [x] First CI run passed (Python 3.11; dependency installation and pytest steps successful).
-- [ ] FTS5/BM25 retrieval and RAG baseline.
+## Completed implementation
+- [x] Document, chunk, and retrieval-result data structures.
+- [x] PDF, TXT, and Markdown parsing.
+- [x] Deterministic character chunking with source offsets and PDF page metadata.
+- [x] SQLite document/chunk persistence with content hashes and document versioning.
+- [x] Idempotent re-ingestion and chunk-configuration rebuild behaviour.
+- [x] SQLite FTS5 indexing and BM25-ranked keyword retrieval implementation.
+- [x] Unit and integration tests authored for ingestion, persistence, and FTS5 retrieval.
+- [x] GitHub Actions workflow added.
+- [x] Initial ingestion-only CI run passed on Python 3.11.
+- [ ] Expanded CI run covering FTS5 retrieval passed.
+- [ ] Answer-generation adapter, mock provider, and source-grounded RAG query pipeline.
 
 ## Current limitations
 - PDF text extraction only; scanned PDFs require OCR and are not supported yet.
 - Chunking is character-based, not token-aware or semantic.
-- No vector retrieval, answer generation, or RAG pipeline yet.
+- Keyword search only; vector retrieval is not implemented.
+- No answer generation or complete RAG pipeline yet.
 
 ## Decision log
-See [ARCHITECTURE.md](ARCHITECTURE.md) and [docs/ingestion.md](docs/ingestion.md). Do not mark work complete without evidence.
+See [ARCHITECTURE.md](ARCHITECTURE.md), [docs/ingestion.md](docs/ingestion.md), and [docs/retrieval.md](docs/retrieval.md). Do not mark work complete without evidence.

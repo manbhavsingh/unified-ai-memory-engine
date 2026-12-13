@@ -28,12 +28,11 @@ Build a hybrid AI memory engine and evaluate RAG, CAG-style context reuse, and h
 - [x] Deterministic character chunking with source offsets and PDF page metadata.
 - [x] SQLite document/chunk persistence with content hashes and document versioning.
 - [x] Idempotent re-ingestion and chunk-configuration rebuild behaviour.
-- [x] SQLite FTS5 indexing and BM25-ranked keyword retrieval implementation.
-- [x] Unit and integration tests authored for ingestion, persistence, and FTS5 retrieval.
-- [x] GitHub Actions workflow added.
-- [x] Initial ingestion-only CI run passed on Python 3.11.
-- [ ] Expanded CI run covering FTS5 retrieval passed.
-- [ ] Answer-generation adapter, mock provider, and source-grounded RAG query pipeline.
+- [x] SQLite FTS5 indexing and BM25-ranked keyword retrieval.
+- [x] Unit and integration tests for ingestion, persistence, and FTS5 retrieval.
+- [x] GitHub Actions workflow passed all 18 tests on Python 3.11.
+- [ ] Vector retrieval and answer-generation adapter.
+- [ ] Source-grounded RAG query pipeline.
 
 ## Current limitations
 - PDF text extraction only; scanned PDFs require OCR and are not supported yet.

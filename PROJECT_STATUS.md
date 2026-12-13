@@ -31,14 +31,13 @@ Build a hybrid AI memory engine and evaluate RAG, CAG-style context reuse, and h
 - [x] SQLite document/chunk persistence and content versioning added.
 - [x] Unit and integration tests authored.
 - [x] GitHub Actions test workflow added.
-- [ ] First CI run passed.
+- [x] First CI run passed (Python 3.11; dependency installation and pytest steps successful).
 - [ ] FTS5/BM25 retrieval and RAG baseline.
 
 ## Current limitations
 - PDF text extraction only; scanned PDFs require OCR and are not supported yet.
 - Chunking is character-based, not token-aware or semantic.
 - No vector retrieval, answer generation, or RAG pipeline yet.
-- Tests have been authored but are not yet verified by a successful CI run.
 
 ## Decision log
 See [ARCHITECTURE.md](ARCHITECTURE.md) and [docs/ingestion.md](docs/ingestion.md). Do not mark work complete without evidence.

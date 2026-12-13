@@ -9,7 +9,7 @@
 - [ ] Add optional small-model vector retrieval behind an interface.
 - [ ] Implement answer generation adapter and mock provider.
 - [ ] Return source-grounded answers with document/chunk references.
-- [x] Add unit and integration tests (CI validation pending).
+- [x] Add unit and integration tests; Python 3.11 CI run passed.
 
 ## Week 2 — Stable context
 - [ ] Add stable/dynamic document classification metadata.

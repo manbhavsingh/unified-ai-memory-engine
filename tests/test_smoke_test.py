@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+
+import pytest
+
 from pathlib import Path
 
 from experiments.smoke_test.baselines import (

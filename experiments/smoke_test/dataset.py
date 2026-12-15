@@ -183,7 +183,8 @@ def validate_bundle(
                 _timestamp(version.get("retrieved_at"), f"{vp}.retrieved_at")
             except ValueError as exc:
                 errors.append(str(exc))
-            expected_hash = version.get("sha256", "").lower()
+            raw_hash = version.get("sha256")
+            expected_hash = raw_hash.lower() if isinstance(raw_hash, str) else ""
             if expected_hash and (
                 len(expected_hash) != 64
                 or any(character not in "0123456789abcdef" for character in expected_hash)
@@ -212,7 +213,6 @@ def validate_bundle(
             if verify_hashes and expected_hash and sha256_file(path) != expected_hash:
                 errors.append(f"SHA-256 mismatch for {relative_path}")
 
-        parsed_versions.sort(key=lambda item: item[0])
         if len(parsed_versions) != len(versions):
             errors.append(f"{prefix} contains one or more invalid valid_from timestamps")
         if any(
@@ -220,8 +220,9 @@ def validate_bundle(
             for earlier, later in zip(parsed_versions, parsed_versions[1:])
         ):
             errors.append(f"{prefix}.versions must be in strictly increasing valid_from order")
+        ordered_versions = sorted(parsed_versions, key=lambda item: item[0])
         version_order[doc_id] = [
-            version["version_label"] for _, version in parsed_versions
+            version["version_label"] for _, version in ordered_versions
             if isinstance(version.get("version_label"), str)
         ]
 

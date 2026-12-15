@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from statistics import mean
 from typing import Any
 
 
 def _normalise(value: str) -> str:
     return " ".join(re.sub(r"\s+", " ", value.casefold()).split())
+
+
+def _as_datetime(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
 def percentile(values: list[float], fraction: float) -> float | None:
@@ -79,10 +84,10 @@ def query_metrics(
             interval = version_intervals.get((target_doc, top1["version_label"]))
             if interval:
                 valid_from, valid_to = interval
-                target_time = question["target_valid_time"]
-                interval_correct = float(
-                    valid_from <= target_time and (valid_to is None or target_time < valid_to)
-                )
+                target_time = _as_datetime(question["target_valid_time"])
+                start = _as_datetime(valid_from)
+                end = _as_datetime(valid_to) if valid_to else None
+                interval_correct = float(start <= target_time and (end is None or target_time < end))
 
     target_doc_results = [
         item for item in top
@@ -97,8 +102,10 @@ def query_metrics(
                 stale_count += 1
                 continue
             valid_from, valid_to = interval
-            target_time = question["target_valid_time"]
-            if not (valid_from <= target_time and (valid_to is None or target_time < valid_to)):
+            target_time = _as_datetime(question["target_valid_time"])
+            start = _as_datetime(valid_from)
+            end = _as_datetime(valid_to) if valid_to else None
+            if not (start <= target_time and (end is None or target_time < end)):
                 stale_count += 1
         stale_rate = stale_count / len(target_doc_results)
 

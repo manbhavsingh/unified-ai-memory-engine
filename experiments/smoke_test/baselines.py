@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 import time
 from datetime import datetime, timezone
@@ -102,7 +103,7 @@ def build_b2_index(bundle: DatasetBundle, db_path: Path) -> dict[str, Any]:
     engine = VeriDiffEngine(db_path)
     started = time.perf_counter()
     for doc in bundle.manifest["documents"]:
-        for version in sorted(doc["versions"], key=lambda item: item["valid_from"]):
+        for version in sorted(doc["versions"], key=lambda item: _utc_iso(item["valid_from"])):
             engine.ingest_file(
                 bundle.repo_root / version["snapshot_path"],
                 valid_from=version["valid_from"],
@@ -126,17 +127,136 @@ def _b1_map(bundle: DatasetBundle) -> dict[str, dict[str, str]]:
     return mapping
 
 
-def _veridiff_maps(bundle: DatasetBundle, engine: VeriDiffEngine) -> tuple[dict[str, str], dict[tuple[str, str], str]]:
+def _veridiff_maps(
+    bundle: DatasetBundle, engine: VeriDiffEngine
+) -> tuple[dict[str, str], dict[tuple[str, str], str]]:
     documents: dict[str, str] = {}
     version_labels: dict[tuple[str, str], str] = {}
     for doc in bundle.manifest["documents"]:
         for version in doc["versions"]:
-            result = engine.version_at(doc["canonical_uri"], as_of=version["valid_from"])
+            result = engine.version_at(
+                doc["canonical_uri"], as_of=version["valid_from"]
+            )
             if result is None:
                 continue
             documents[result["doc_id"]] = doc["doc_id"]
             version_labels[(result["doc_id"], result["version_id"])] = version["version_label"]
     return documents, version_labels
+
+
+def _normalise_query(query: str) -> str:
+    """Use the intersection tokenizer shared by the legacy and VeriDiff FTS APIs."""
+    return " ".join(re.findall(r"[A-Za-z0-9_]+", query))
+
+
+class B1Adapter:
+    def __init__(self, bundle: DatasetBundle, db_path: Path) -> None:
+        self.mapping = _b1_map(bundle)
+        self.retriever = FTS5Retriever(SQLiteStore(db_path))
+
+    def search(self, question: dict[str, Any], *, top_k: int = 5) -> list[dict[str, Any]]:
+        query = _normalise_query(question["question"])
+        if not query:
+            return []
+        hits = self.retriever.search(query, top_k=top_k)
+        results = []
+        for rank, hit in enumerate(hits, start=1):
+            source = self.mapping.get(str(Path(hit.source_path).resolve()), {})
+            results.append({
+                "result_id": hit.chunk_id,
+                "evidence_type": "chunk",
+                "document_id": source.get("document_id"),
+                "version_label": source.get("version_label"),
+                "section_path": None,
+                "text": hit.text,
+                "rank": rank,
+                "bm25_score": hit.score,
+            })
+        return results
+
+
+class B2Adapter:
+    def __init__(self, bundle: DatasetBundle, db_path: Path) -> None:
+        self.engine = VeriDiffEngine(db_path)
+        self.documents, self.labels = _veridiff_maps(bundle, self.engine)
+
+    def search_chunks(self, question: dict[str, Any], *, top_k: int = 5) -> list[dict[str, Any]]:
+        query = _normalise_query(question["question"])
+        if not query:
+            return []
+        hits = self.engine.search_chunks(
+            query,
+            as_of=question["target_valid_time"],
+            recorded_as_of=question.get("recorded_as_of"),
+            limit=top_k,
+        )
+        results = []
+        for rank, hit in enumerate(hits, start=1):
+            key = (hit["doc_id"], hit["version_id"])
+            results.append({
+                "result_id": hit["chunk_id"],
+                "evidence_type": "chunk",
+                "document_id": self.documents.get(hit["doc_id"]),
+                "version_label": self.labels.get(key),
+                "section_path": hit["section_path"],
+                "text": hit["text"],
+                "rank": rank,
+                "bm25_score": hit.get("rank"),
+            })
+        return results
+
+    def search_b3(
+        self,
+        question: dict[str, Any],
+        *,
+        top_k: int = 5,
+        rrf_k: int = 60,
+    ) -> list[dict[str, Any]]:
+        """For change questions, fuse chunk and delta rankings with RRF.
+
+        Current and historical questions use the B2 chunk path only. Raw BM25
+        scores from the chunk and delta indexes are never compared directly.
+        """
+        chunk_hits = self.search_chunks(question, top_k=top_k)
+        if question.get("category") != "implicit_change":
+            return chunk_hits
+        query = _normalise_query(question["question"])
+        if not query:
+            return chunk_hits
+        delta_hits = self.engine.search_changes(
+            query,
+            as_of=question["target_valid_time"],
+            recorded_as_of=question.get("recorded_as_of"),
+            limit=top_k,
+        )
+        candidates: list[dict[str, Any]] = []
+        for rank, hit in enumerate(chunk_hits, start=1):
+            candidates.append({
+                **hit,
+                "source_rank": rank,
+                "rrf_score": 1.0 / (rrf_k + rank),
+                "retrieval_channel": "version_chunks",
+            })
+        for rank, hit in enumerate(delta_hits, start=1):
+            candidates.append({
+                "result_id": hit["delta_id"],
+                "evidence_type": "delta",
+                "document_id": self.documents.get(hit["doc_id"]),
+                "from_version_label": self.labels.get((hit["doc_id"], hit["from_version_id"])),
+                "to_version_label": self.labels.get((hit["doc_id"], hit["to_version_id"])),
+                "change_type": hit["change_type"],
+                "section_path": hit["section_path"],
+                "text": hit["diff_text"],
+                "source_rank": rank,
+                "rrf_score": 1.0 / (rrf_k + rank),
+                "retrieval_channel": "materialized_deltas",
+            })
+        candidates.sort(
+            key=lambda item: (-item["rrf_score"], item["evidence_type"], item["result_id"])
+        )
+        for rank, item in enumerate(candidates[:top_k], start=1):
+            item["rank"] = rank
+        return candidates[:top_k]
 
 
 def retrieve_b1(
@@ -146,22 +266,7 @@ def retrieve_b1(
     *,
     top_k: int = 5,
 ) -> list[dict[str, Any]]:
-    mapping = _b1_map(bundle)
-    hits = FTS5Retriever(SQLiteStore(db_path)).search(question["question"], top_k=top_k)
-    results = []
-    for rank, hit in enumerate(hits, start=1):
-        source = mapping.get(str(Path(hit.source_path).resolve()), {})
-        results.append({
-            "result_id": hit.chunk_id,
-            "evidence_type": "chunk",
-            "document_id": source.get("document_id"),
-            "version_label": source.get("version_label"),
-            "section_path": None,
-            "text": hit.text,
-            "rank": rank,
-            "bm25_score": hit.score,
-        })
-    return results
+    return B1Adapter(bundle, db_path).search(question, top_k=top_k)
 
 
 def retrieve_b2(
@@ -171,28 +276,7 @@ def retrieve_b2(
     *,
     top_k: int = 5,
 ) -> list[dict[str, Any]]:
-    engine = VeriDiffEngine(db_path)
-    documents, labels = _veridiff_maps(bundle, engine)
-    hits = engine.search_chunks(
-        question["question"],
-        as_of=question["target_valid_time"],
-        recorded_as_of=question.get("recorded_as_of"),
-        limit=top_k,
-    )
-    results = []
-    for rank, hit in enumerate(hits, start=1):
-        key = (hit["doc_id"], hit["version_id"])
-        results.append({
-            "result_id": hit["chunk_id"],
-            "evidence_type": "chunk",
-            "document_id": documents.get(hit["doc_id"]),
-            "version_label": labels.get(key),
-            "section_path": hit["section_path"],
-            "text": hit["text"],
-            "rank": rank,
-            "bm25_score": hit.get("rank"),
-        })
-    return results
+    return B2Adapter(bundle, db_path).search_chunks(question, top_k=top_k)
 
 
 def retrieve_b3(
@@ -203,51 +287,4 @@ def retrieve_b3(
     top_k: int = 5,
     rrf_k: int = 60,
 ) -> list[dict[str, Any]]:
-    """Fuse valid-time chunks and time-bounded deltas with rank-based RRF."""
-    engine = VeriDiffEngine(db_path)
-    documents, labels = _veridiff_maps(bundle, engine)
-    chunk_hits = engine.search_chunks(
-        question["question"],
-        as_of=question["target_valid_time"],
-        recorded_as_of=question.get("recorded_as_of"),
-        limit=top_k,
-    )
-    delta_hits = engine.search_changes(
-        question["question"],
-        as_of=question["target_valid_time"],
-        recorded_as_of=question.get("recorded_as_of"),
-        limit=top_k,
-    )
-    candidates: list[dict[str, Any]] = []
-    for rank, hit in enumerate(chunk_hits, start=1):
-        key = (hit["doc_id"], hit["version_id"])
-        candidates.append({
-            "result_id": hit["chunk_id"],
-            "evidence_type": "chunk",
-            "document_id": documents.get(hit["doc_id"]),
-            "version_label": labels.get(key),
-            "section_path": hit["section_path"],
-            "text": hit["text"],
-            "source_rank": rank,
-            "rrf_score": 1.0 / (rrf_k + rank),
-            "bm25_score": hit.get("rank"),
-            "retrieval_channel": "version_chunks",
-        })
-    for rank, hit in enumerate(delta_hits, start=1):
-        candidates.append({
-            "result_id": hit["delta_id"],
-            "evidence_type": "delta",
-            "document_id": documents.get(hit["doc_id"]),
-            "from_version_label": labels.get((hit["doc_id"], hit["from_version_id"])),
-            "to_version_label": labels.get((hit["doc_id"], hit["to_version_id"])),
-            "change_type": hit["change_type"],
-            "section_path": hit["section_path"],
-            "text": hit["diff_text"],
-            "source_rank": rank,
-            "rrf_score": 1.0 / (rrf_k + rank),
-            "retrieval_channel": "materialized_deltas",
-        })
-    candidates.sort(key=lambda item: (-item["rrf_score"], item["evidence_type"], item["result_id"]))
-    for rank, item in enumerate(candidates[:top_k], start=1):
-        item["rank"] = rank
-    return candidates[:top_k]
+    return B2Adapter(bundle, db_path).search_b3(question, top_k=top_k, rrf_k=rrf_k)

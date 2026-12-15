@@ -488,8 +488,9 @@ class VeriDiffStore:
             return []
         match_query = " OR ".join(f'"{term}"' for term in terms)
         sql = """SELECT f.delta_id, f.doc_id, f.from_version_id, f.to_version_id,
-                         f.section_path, f.change_type, f.diff_text, f.effective_at
+                         f.section_path, f.change_type, f.diff_text, delta.effective_at
                   FROM vd_deltas_fts AS f
+                  JOIN vd_delta_units AS delta ON delta.delta_id = f.delta_id
                   JOIN vd_documents AS d ON d.doc_id = f.doc_id
                   JOIN vd_doc_versions AS target_v
                     ON target_v.version_id = f.to_version_id

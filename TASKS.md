@@ -1,60 +1,71 @@
-# Task Backlog
+# VeriDiff-RAG Task Backlog
 
-## Week 1 — Ingestion and RAG baseline
-- [ ] Define document and chunk schemas.
-- [ ] Implement PDF, TXT, and Markdown parsing.
-- [ ] Implement deterministic chunking with source offsets/metadata.
-- [ ] Persist documents and chunks in SQLite.
-- [ ] Implement BM25/SQLite FTS5 retrieval.
-- [ ] Add optional small-model vector retrieval behind an interface.
-- [ ] Implement answer generation adapter and mock provider.
-- [ ] Return source-grounded answers with document/chunk references.
-- [ ] Add unit and integration tests.
+## Milestone 0 — Stabilise current branch
 
-## Week 2 — Stable context
-- [ ] Add stable/dynamic document classification metadata.
-- [ ] Build deterministic stable-context snapshots.
-- [ ] Store context version and included document hashes.
-- [ ] Implement application-level context reuse.
-- [ ] Investigate provider-side prompt caching support and limits for the chosen Gemini API model.
-- [ ] Measure cold and warm requests separately.
+- [ ] Run the full Python test suite on veridiff-v1.
+- [ ] Fix and document any test or type-check failures.
+- [ ] Add tests for Myers diff edge cases, empty sections, duplicate headings, and offset exactness.
+- [ ] Add tests proving legacy UAME tables and VeriDiff vd_ tables can coexist in one SQLite file.
+- [ ] Add a small CLI or script for reproducible version ingestion and query traces.
 
-## Week 3 — Hybrid routing
-- [ ] Implement transparent rules-based router.
-- [ ] Support stable-only, dynamic-only, and mixed questions.
-- [ ] Add manual strategy override for controlled experiments.
-- [ ] Log route and routing rationale.
-- [ ] Add safe fallback behaviour.
+## Milestone 1 — Complete the deterministic ingestion path
 
-## Week 4 — Versioning and invalidation
-- [ ] Detect changed documents using content hashes.
-- [ ] Rebuild affected chunks/index entries.
-- [ ] Invalidate snapshots containing old document versions.
-- [ ] Handle document deletion.
-- [ ] Add stale-answer regression tests.
+- [ ] Integrate inherited PDF/TXT/Markdown parsers with immutable VeriDiff revisions.
+- [ ] Preserve heading hierarchy for Markdown and record page spans for PDFs.
+- [ ] Define canonical URI and source ID conventions.
+- [ ] Support stable chunk IDs and content-hash reuse across revisions.
+- [ ] Add an explicit and auditable retroactive-correction design before implementing backdated updates.
+- [ ] Add parser regression fixtures for fenced code blocks and nested headings.
 
-## Week 5 — Evaluation
-- [ ] Create manually verified question/answer dataset.
-- [ ] Run identical questions through applicable strategies.
-- [ ] Measure answer correctness, faithfulness, Recall@k, MRR, latency, tokens, and estimated cost.
-- [ ] Export raw runs and aggregate results.
-- [ ] Record model, prompt, corpus, and configuration versions.
+## Milestone 2 — Zero-GPU hypothesis smoke test
 
-## Week 6 — Dashboard
-- [ ] Document upload and management.
-- [ ] Query interface with citations.
-- [ ] Display route, route rationale, retrieved evidence, and timings.
-- [ ] Show benchmark comparison charts.
+- [ ] Collect 10 public versioned documentation pages, 3–4 revisions per page.
+- [ ] Store source URLs, release/version labels, valid-from dates, content hashes, and license/attribution information.
+- [ ] Create 30 manually verified questions: 10 current-version, 10 historical-version, 10 implicit-change.
+- [ ] Annotate gold document IDs, version IDs, chunk IDs, and delta IDs.
+- [ ] Compare B1 flat UAME FTS5/BM25 with B2 bitemporal-scoped FTS5 plus materialized delta retrieval.
+- [ ] Report Recall@5, strict temporal accuracy, implicit-change accuracy, indexing time, DB size, and query p50/p95 latency.
+- [ ] Store raw per-query JSONL traces and aggregate results with a versioned run config.
 
-## Week 7 — Ablations
-- [ ] Compare keyword, vector, and hybrid retrieval.
-- [ ] Test chunk sizes and top-k.
-- [ ] Evaluate distractor and mixed questions.
-- [ ] Optional lightweight MeMo-inspired experiment; clearly label scope.
+## Milestone 3 — Conflict separation
 
-## Week 8 — Finalisation
-- [ ] Re-run experiments from a clean environment.
-- [ ] Document failure cases and limitations.
-- [ ] Generate plots and final report.
-- [ ] Record demo instructions and screenshots.
-- [ ] Verify no secrets or private data are committed.
+- [ ] Add deterministic lineage-first pruning for superseded versions of the same document.
+- [ ] Add temporal-overlap checks for cross-source evidence.
+- [ ] Build a small curated set of contemporaneous disagreements.
+- [ ] Add a local NLI adapter behind an interface; keep lexical/deterministic operation available without it.
+- [ ] Measure conflict-type macro F1 and abstention behaviour.
+
+## Milestone 4 — Neural retrieval and generation
+
+- [ ] Add optional dense retrieval only after the lexical smoke test establishes the need.
+- [ ] Evaluate a compact embedding model and a local reranker on Colab/Kaggle T4.
+- [ ] Define one frozen generator and structured citation output format.
+- [ ] Keep generator, prompt, decoding, and token budget fixed across comparisons.
+- [ ] Measure model and GPU resource use separately from indexing costs.
+
+## Milestone 5 — Citation verification and calibration
+
+- [ ] Define a claim-to-evidence annotation format.
+- [ ] Create unsupported, stale-version, and genuinely supported citation examples.
+- [ ] Split by document/repository into development, calibration, and held-out test sets.
+- [ ] Implement temporal validity checks before semantic entailment scoring.
+- [ ] Implement split-conformal threshold selection with exact finite-sample quantile handling.
+- [ ] Add deterministic pointer repair and unsupported-claim abstention.
+- [ ] Report catch rate, false-flag rate, and empirical coverage by negative type.
+
+## Milestone 6 — Reproducibility and release
+
+- [ ] Add a one-command smoke-test workflow and a reproducible Colab notebook for optional GPU stages.
+- [ ] Version datasets, questions, configs, prompts, seeds, and raw JSONL runs.
+- [ ] Run paired bootstrap confidence intervals and appropriate significance tests for final comparisons.
+- [ ] Document failure regimes and limitations.
+- [ ] Publish the technical report only after all reported results are reproducible.
+
+## Explicitly deferred
+
+- Generic conversational/persona memory.
+- CAG/stable-context caching and adaptive hybrid routing.
+- Graph databases and LLM-built knowledge graphs.
+- Multimodal VLM/ColPali indexing.
+- Web-scraping agents and frontend dashboards.
+- Weight training or fine-tuning as a prerequisite.

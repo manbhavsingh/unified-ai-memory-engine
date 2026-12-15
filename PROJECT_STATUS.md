@@ -1,31 +1,64 @@
 # Project Status
 
-**Status:** Repository initialised; implementation not started.
+**Project:** VeriDiff-RAG  
+**Active branch:** veridiff-v1  
+**Research phase:** deterministic core and zero-GPU smoke test
 
-## Goal
-Build a hybrid AI memory engine and evaluate RAG, CAG-style context reuse, and hybrid routing under stable, dynamic, mixed, and distractor-heavy workloads.
+## Direction decision
 
-## Constraints
-- Development machine: MacBook Air 2017, Intel CPU, 8 GB RAM, no discrete GPU.
-- Use hosted LLM inference where available; do not require local LLM inference.
-- Use Google Colab only for optional heavier embedding or learning experiments.
-- Keep the core pipeline runnable on CPU with a small corpus.
-- Gemini consumer subscription does not imply API access or API quota; verify API availability separately.
+The original Unified AI Memory Engine framing (RAG, CAG-style context reuse, and adaptive hybrid routing) has been retired as too broad for a focused research project. The useful UAME v0.1 ingestion and lexical retrieval implementation is retained as a baseline and parser/storage foundation. No wholesale deletion is warranted.
 
-## Milestones
-- Week 1: corpus ingestion and RAG baseline.
-- Week 2: stable-context baseline and cache measurements.
-- Week 3: hybrid router.
-- Week 4: versioning and invalidation.
-- Week 5: benchmark harness.
-- Week 6: basic dashboard.
-- Week 7: ablations and optional learned-memory experiment.
-- Week 8: final report, demo, and reproducibility pass.
+## Implemented on veridiff-v1
 
-## Completed
-- [x] Public repository created by owner.
-- [x] Initial collaboration and research instructions added.
-- [ ] Implementation started.
+- [x] Deterministic Markdown ATX heading parser with hierarchical paths and source offsets.
+- [x] Myers-based line diff producing verbatim ADDED, REMOVED, and MODIFIED delta units.
+- [x] Section alignment by exact path followed by deterministic token-Jaccard matching.
+- [x] Additive SQLite schema for document identity, immutable versions, chunks, and delta units.
+- [x] Bitemporal valid-time and recorded/system-time interval history.
+- [x] FTS5 indexes for versioned chunks and materialized deltas.
+- [x] Ingestion, temporal version lookup, version-scoped chunk search, and delta search APIs.
+- [x] Tests added for diffing, offsets, idempotency, version retention, temporal boundaries, historical knowledge reconstruction, and FTS5 search.
+- [x] GitHub Actions branch filter includes veridiff-v1.
 
-## Decision log
-See [ARCHITECTURE.md](ARCHITECTURE.md). Update this file as milestones are completed; do not mark work complete without evidence.
+## Inherited baseline retained
+
+- PDF, TXT, and Markdown parsing through the original ingestion path.
+- Deterministic character chunking with offsets and PDF page metadata.
+- SHA-256 content hashes and idempotent re-ingestion.
+- SQLite persistence and FTS5/BM25 lexical retrieval.
+- Existing Python 3.11 development and test setup.
+
+The inherited document store replaces chunks when the same source changes; the VeriDiff store is the version-preserving path. The two are currently separate.
+
+## Verification status
+
+- The inherited feat/document-ingestion branch previously reported 18 passing tests in GitHub Actions.
+- New VeriDiff tests are committed, but a current run on veridiff-v1 has not yet been observed.
+- Do not claim the current branch passes until running python -m pytest -q in Codespaces or confirming the corresponding GitHub Actions run.
+
+## Immediate milestone: zero-GPU hypothesis smoke test
+
+- [ ] Run the full test suite on veridiff-v1 and fix failures.
+- [ ] Integrate the inherited PDF/TXT/Markdown parsers with immutable version ingestion.
+- [ ] Build a small corpus of 10 versioned documentation pages, 3–4 versions each.
+- [ ] Prepare 30 manually verified questions: 10 current, 10 historical, 10 implicit-change.
+- [ ] Compare flat FTS5/BM25 against bitemporal-scoped FTS5 plus materialized delta retrieval.
+- [ ] Record Recall@5, temporal accuracy, implicit-change accuracy, indexing time, DB size, and query latency.
+
+## Not implemented yet
+
+- Dense embeddings or vector retrieval in the VeriDiff store.
+- Cross-encoder reranking.
+- Cross-source contradiction adjudication / NLI.
+- Answer generation.
+- Claim-level citation verification and split-conformal calibration.
+- Pointer repair and calibrated abstention.
+- Retroactive correction workflow.
+- PDF/TXT ingestion through the versioned API.
+
+## Resource constraints
+
+- Deterministic parsing, diffing, SQLite storage, and FTS5 retrieval run on CPU.
+- Codespaces is the main development environment.
+- Colab/Kaggle GPUs are reserved for later neural retrieval, reranking, NLI, and frozen-generator experiments.
+- Do not require local LLM inference or paid APIs for the first milestone.

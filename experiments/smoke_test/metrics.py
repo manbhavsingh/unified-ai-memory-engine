@@ -98,7 +98,7 @@ def query_metrics(
     if target_doc_results:
         stale_count = 0
         for item in target_doc_results:
-            interval = version_intervals.get((target_doc, item.get("version_label")))
+            interval = version_intervals.get((item.get("document_id"), item.get("version_label")))
             if not interval:
                 stale_count += 1
                 continue

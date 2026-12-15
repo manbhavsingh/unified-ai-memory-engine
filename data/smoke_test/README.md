@@ -13,7 +13,7 @@ Use the manifest schema in corpus/manifest.template.json to register ten logical
 
 The source corpus is mixed-license. Review every selected file's license independently and only commit snapshots that may legally be redistributed. Do not infer a document's license from the dataset repository's overall license tag.
 
-The VersionQA-Software dataset is a candidate source corpus because it publishes 882 Markdown document versions and per-file provenance/licensing. Its source corpus is mixed-license, so preserve the per-file license and original attribution; do not assume every file has the same license.
+The VersionQA-Software dataset is a candidate source corpus because it publishes 882 document versions and per-file provenance/licensing. Its source corpus is mixed-license, so preserve the per-file license and original attribution; do not assume every file has the same license.
 
 Dataset: https://huggingface.co/datasets/VersionRAG/VersionQA-Software
 

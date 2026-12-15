@@ -100,7 +100,13 @@ def _make_run(
         "manifest_path": str(bundle.manifest_path),
         "questions_path": str(bundle.questions_path),
         "top_k": top_k,
+        "query_tokenizer": "ASCII word tokens [A-Za-z0-9_]+; OR semantics",
         "baselines": list(BASELINES),
+        "baseline_details": {
+            "b1": {"store": "legacy SQLiteStore/FTS5Retriever", "chunk_size": 1000, "chunk_overlap": 150},
+            "b2": {"store": "VeriDiffStore/FTS5", "temporal_scope": "valid_time+recorded_time"},
+            "b3": {"store": "B2 plus time-filtered deltas", "fusion": "RRF", "rrf_k": 60},
+        },
         "rrf": {"method": "reciprocal_rank_fusion", "k": 60},
     }
     config_fingerprint = hashlib.sha256(
@@ -129,6 +135,11 @@ def _ensure_indexes(bundle: DatasetBundle, run_dir: Path, baseline: str) -> dict
         raise ValueError(
             f"{db_path} exists without completed index statistics; "
             "the prior indexing attempt may have been interrupted. Use a new run ID."
+        )
+    if target in stats and not db_path.exists():
+        raise ValueError(
+            f"index statistics exist for {target}, but {db_path} is missing; "
+            "use a new run ID to rebuild cleanly"
         )
     if target not in stats:
         stats[target] = (
@@ -165,32 +176,46 @@ def run_baseline(
     for question in bundle.questions:
         if question["query_id"] in completed:
             continue
-        started = time.perf_counter()
-        if baseline == "b1":
-            retrieved = adapter.search(question, top_k=top_k)
-        elif baseline == "b2":
-            retrieved = adapter.search_chunks(question, top_k=top_k)
-        else:
-            retrieved = adapter.search_b3(question, top_k=top_k)
-        latency_ms = (time.perf_counter() - started) * 1000.0
-        metrics = query_metrics(
-            question, retrieved, version_intervals=intervals, top_k=top_k
-        )
-        record = {
-            "status": "completed",
-            "query_id": question["query_id"],
-            "baseline": baseline,
-            "config_fingerprint": config_fingerprint,
-            "category": question["category"],
-            "question": question["question"],
-            "target_valid_time": question["target_valid_time"],
-            "target_version_label": question.get("target_version_label"),
-            "retrieved": retrieved,
-            "latency_ms": latency_ms,
-            **metrics,
-        }
-        append_checkpoint(checkpoint_path, record)
-        completed[question["query_id"]] = record
+        try:
+            started = time.perf_counter()
+            if baseline == "b1":
+                retrieved = adapter.search(question, top_k=top_k)
+            elif baseline == "b2":
+                retrieved = adapter.search_chunks(question, top_k=top_k)
+            else:
+                retrieved = adapter.search_b3(question, top_k=top_k)
+            latency_ms = (time.perf_counter() - started) * 1000.0
+            metrics = query_metrics(
+                question, retrieved, version_intervals=intervals, top_k=top_k
+            )
+            record = {
+                "status": "completed",
+                "query_id": question["query_id"],
+                "baseline": baseline,
+                "config_fingerprint": config_fingerprint,
+                "category": question["category"],
+                "question": question["question"],
+                "expected_answer": question["expected_answer"],
+                "target_valid_time": question["target_valid_time"],
+                "target_version_label": question.get("target_version_label"),
+                "gold_evidence": question["gold_evidence"],
+                "retrieved": retrieved,
+                "latency_ms": latency_ms,
+                **metrics,
+            }
+            append_checkpoint(checkpoint_path, record)
+            completed[question["query_id"]] = record
+        except Exception as exc:
+            append_checkpoint(run_dir / "errors.jsonl", {
+                "status": "error",
+                "query_id": question["query_id"],
+                "baseline": baseline,
+                "config_fingerprint": config_fingerprint,
+                "error_type": type(exc).__name__,
+                "error": str(exc),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            })
+            raise
 
     order = {question["query_id"]: index for index, question in enumerate(bundle.questions)}
     all_records = sorted(completed.values(), key=lambda item: order.get(item["query_id"], 10**9))

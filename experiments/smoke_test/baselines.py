@@ -37,7 +37,9 @@ def version_intervals(bundle: DatasetBundle) -> dict[tuple[str, str], tuple[str,
     return intervals
 
 
-def _db_stats(db_path: Path, baseline: str, elapsed: float) -> dict[str, Any]:
+def _db_stats(
+    db_path: Path, baseline: str, elapsed: float, logical_documents: int
+) -> dict[str, Any]:
     connection = sqlite3.connect(db_path)
     try:
         if baseline == "b1":
@@ -59,6 +61,8 @@ def _db_stats(db_path: Path, baseline: str, elapsed: float) -> dict[str, Any]:
         connection.close()
     return {
         **counts,
+        "logical_documents": logical_documents,
+        "indexed_snapshots": counts["versions"] if baseline == "b1" else counts["versions"],
         "indexing_seconds": elapsed,
         "database_size_bytes": db_path.stat().st_size if db_path.exists() else 0,
     }
@@ -95,7 +99,7 @@ def build_b1_index(
                 chunk_overlap=chunk_overlap,
             )
     elapsed = time.perf_counter() - started
-    return _db_stats(db_path, "b1", elapsed)
+    return _db_stats(db_path, "b1", elapsed, len(bundle.manifest["documents"]))
 
 
 def build_b2_index(bundle: DatasetBundle, db_path: Path) -> dict[str, Any]:
@@ -112,7 +116,7 @@ def build_b2_index(bundle: DatasetBundle, db_path: Path) -> dict[str, Any]:
                 canonical_uri=doc["canonical_uri"],
             )
     elapsed = time.perf_counter() - started
-    return _db_stats(db_path, "b2", elapsed)
+    return _db_stats(db_path, "b2", elapsed, len(bundle.manifest["documents"]))
 
 
 def _b1_map(bundle: DatasetBundle) -> dict[str, dict[str, str]]:

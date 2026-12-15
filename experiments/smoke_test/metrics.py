@@ -89,9 +89,10 @@ def query_metrics(
                 end = _as_datetime(valid_to) if valid_to else None
                 interval_correct = float(start <= target_time and (end is None or target_time < end))
 
+    # Stale-version rate is measured over all retrieved chunk evidence, not
+    # only the gold document, to expose version conflation across the corpus.
     target_doc_results = [
-        item for item in top
-        if item.get("document_id") == target_doc and item.get("evidence_type") == "chunk"
+        item for item in top if item.get("evidence_type") == "chunk"
     ]
     stale_rate: float | None = None
     if target_doc_results:

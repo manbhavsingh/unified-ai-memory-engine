@@ -509,7 +509,7 @@ class VeriDiffStore:
                 if recorded_as_of is None else recorded_as_of
             )
             recorded_time = _normalize_timestamp(recorded_value, "recorded_as_of")
-            sql += """ AND f.effective_at <= ?
+            sql += """ AND delta.effective_at <= ?
                        AND target_v.valid_from <= ?
                        AND target_v.recorded_at <= ?"""
             parameters.extend([valid_time, valid_time, recorded_time])

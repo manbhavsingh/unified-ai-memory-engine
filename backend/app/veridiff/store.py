@@ -6,12 +6,15 @@ import hashlib
 import json
 import re
 import sqlite3
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from app.models import PageSpan
 from app.veridiff.diff import diff_documents
 from app.veridiff.models import DeltaUnit, SectionBlock
+from app.veridiff.pages import page_range, validate_page_spans
 from app.veridiff.sections import parse_markdown_sections
 
 _TOKEN = re.compile(r"[A-Za-z0-9_]+")
@@ -93,6 +96,8 @@ class VeriDiffStore:
                     char_end INTEGER NOT NULL,
                     text TEXT NOT NULL,
                     chunk_hash TEXT NOT NULL,
+                    page_start INTEGER,
+                    page_end INTEGER,
                     FOREIGN KEY(version_id) REFERENCES vd_doc_versions(version_id),
                     FOREIGN KEY(doc_id) REFERENCES vd_documents(doc_id),
                     UNIQUE(version_id, chunk_index)
@@ -133,8 +138,21 @@ class VeriDiffStore:
                                section_path, change_type UNINDEXED, diff_text);
                 """
             )
+            self._migrate_schema(connection)
         finally:
             connection.close()
+
+    @staticmethod
+    def _migrate_schema(connection: sqlite3.Connection) -> None:
+        """Upgrade vd_ tables created by earlier versions, in place and idempotently.
+
+        CREATE TABLE IF NOT EXISTS never alters an existing table, so columns
+        added after a database was first created must be added explicitly.
+        Existing rows keep NULL for new nullable columns, which is correct:
+        they were ingested without page metadata.
+        """
+        _add_column_if_missing(connection, "vd_chunks", "page_start", "INTEGER")
+        _add_column_if_missing(connection, "vd_chunks", "page_end", "INTEGER")
 
     def ingest_markdown(
         self,
@@ -145,8 +163,14 @@ class VeriDiffStore:
         version_label: str | None = None,
         source_id: str = "default",
         source_authority: float = 0.5,
+        page_spans: Sequence[PageSpan] | None = None,
     ) -> dict[str, Any]:
         """Store a new immutable Markdown revision and materialize its deltas.
+
+        page_spans optionally maps character ranges of content to PDF pages
+        (offsets are indices into content exactly as passed). When given, each
+        chunk records the first and last page it overlaps; otherwise those
+        columns stay NULL.
 
         valid_from must be an ISO-8601 timestamp with an explicit timezone.
         Re-ingesting identical content is an idempotent no-op. New revisions
@@ -164,6 +188,9 @@ class VeriDiffStore:
         effective_time = _normalize_timestamp(valid_from, "valid_from")
         if not content.strip():
             raise ValueError("content must not be empty")
+        spans = tuple(page_spans or ())
+        if spans:
+            validate_page_spans(spans, len(content))
 
         content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
         doc_id = hashlib.sha256(canonical_uri.encode("utf-8")).hexdigest()[:24]
@@ -261,12 +288,12 @@ class VeriDiffStore:
                 (interval_id, version_id, effective_time, recorded_at),
             )
 
-            chunk_rows = _make_chunk_rows(doc_id, version_id, sections)
+            chunk_rows = _make_chunk_rows(doc_id, version_id, sections, spans)
             connection.executemany(
                 """INSERT INTO vd_chunks
                    (chunk_id, version_id, doc_id, section_path, chunk_index,
-                    char_start, char_end, text, chunk_hash)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    char_start, char_end, text, chunk_hash, page_start, page_end)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 chunk_rows,
             )
             connection.executemany(
@@ -379,7 +406,8 @@ class VeriDiffStore:
         match_query = " OR ".join(f'"{term}"' for term in terms)
         sql = """SELECT c.chunk_id, c.doc_id, c.version_id, c.section_path,
                          c.chunk_index, c.char_start, c.char_end, c.text,
-                         c.chunk_hash, d.canonical_uri, f.rank
+                         c.chunk_hash, c.page_start, c.page_end,
+                         d.canonical_uri, f.rank
                   FROM vd_chunks_fts AS f
                   JOIN vd_chunks AS c ON c.chunk_id = f.chunk_id
                   JOIN vd_documents AS d ON d.doc_id = c.doc_id
@@ -475,8 +503,27 @@ def _normalize_timestamp(value: str, field: str) -> str:
     return parsed.astimezone(timezone.utc).isoformat(timespec="microseconds")
 
 
+def _add_column_if_missing(
+    connection: sqlite3.Connection, table: str, column: str, definition: str
+) -> None:
+    # table/column/definition are internal constants, never user input.
+    existing = {row["name"] for row in connection.execute(f"PRAGMA table_info({table})")}
+    if column in existing:
+        return
+    try:
+        connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+        connection.commit()
+    except sqlite3.OperationalError as exc:
+        # Another process may have added the column between our check and ALTER.
+        if "duplicate column name" not in str(exc).lower():
+            raise
+
+
 def _make_chunk_rows(
-    doc_id: str, version_id: str, sections: list[SectionBlock]
+    doc_id: str,
+    version_id: str,
+    sections: list[SectionBlock],
+    page_spans: Sequence[PageSpan] = (),
 ) -> list[tuple[Any, ...]]:
     rows: list[tuple[Any, ...]] = []
     for index, section in enumerate(sections):
@@ -486,11 +533,19 @@ def _make_chunk_rows(
         chunk_id = hashlib.sha256(
             f"{version_id}:{index}:{chunk_hash}".encode("utf-8")
         ).hexdigest()[:32]
+        page_start: int | None = None
+        page_end: int | None = None
+        if page_spans:
+            # Trim whitespace so a chunk's trailing blank lines never claim a page.
+            verbatim = section.verbatim_text
+            content_start = section.verbatim_start + len(verbatim) - len(verbatim.lstrip())
+            content_end = section.verbatim_start + len(verbatim.rstrip())
+            page_start, page_end = page_range(page_spans, content_start, content_end)
         rows.append(
             (
                 chunk_id, version_id, doc_id, section.section_path, index,
                 section.verbatim_start, section.verbatim_end,
-                section.verbatim_text, chunk_hash,
+                section.verbatim_text, chunk_hash, page_start, page_end,
             )
         )
     return rows

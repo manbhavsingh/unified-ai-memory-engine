@@ -20,7 +20,7 @@ This document records the inherited UAME v0.1 input pipeline. It remains useful 
 
 The inherited ingestion store identifies documents by resolved source path. Re-ingesting unchanged content is a no-op; changed content increments a document version and replaces its old chunks. That behaviour is appropriate as a simple baseline, but it does not preserve immutable historical revisions for VeriDiff-RAG experiments.
 
-The new versioned path is implemented in app/veridiff/store.py. It uses vd_-prefixed tables, immutable revisions, bitemporal intervals, version-scoped chunks, and materialized delta units. It currently accepts Markdown content directly; the inherited PDF/TXT parsing path has not yet been integrated with it.
+The new versioned path is implemented in app/veridiff/store.py and exposed through app/veridiff/engine.py. It uses vd_-prefixed tables, immutable revisions, bitemporal intervals, version-scoped chunks, and materialized delta units. `VeriDiffEngine.ingest_file()` integrates the inherited PDF/TXT/Markdown parser with immutable version ingestion; PDF page spans are stored as nullable page_start/page_end metadata on versioned chunks. See [veridiff_core.md](veridiff_core.md) for the API and limitations.
 
 ## Limitations
 

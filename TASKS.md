@@ -5,13 +5,13 @@
 - [ ] Run the full Python test suite on veridiff-v1.
 - [ ] Fix and document any test or type-check failures.
 - [ ] Add tests for Myers diff edge cases, empty sections, duplicate headings, and offset exactness.
-- [ ] Add tests proving legacy UAME tables and VeriDiff vd_ tables can coexist in one SQLite file.
+- [x] Add tests proving legacy UAME tables and VeriDiff vd_ tables can coexist in one SQLite file.
 - [ ] Add a small CLI or script for reproducible version ingestion and query traces.
 
 ## Milestone 1 — Complete the deterministic ingestion path
 
-- [ ] Integrate inherited PDF/TXT/Markdown parsers with immutable VeriDiff revisions.
-- [ ] Preserve heading hierarchy for Markdown and record page spans for PDFs.
+- [x] Integrate inherited PDF/TXT/Markdown parsers with immutable VeriDiff revisions.
+- [x] Preserve heading hierarchy for Markdown and record page spans for PDFs.
 - [ ] Define canonical URI and source ID conventions.
 - [ ] Support stable chunk IDs and content-hash reuse across revisions.
 - [ ] Add an explicit and auditable retroactive-correction design before implementing backdated updates.

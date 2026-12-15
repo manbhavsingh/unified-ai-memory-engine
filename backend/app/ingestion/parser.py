@@ -37,7 +37,7 @@ def parse_document(file_path: str | Path) -> ParsedDocument:
             raise ValueError(f"File is not valid UTF-8 text: {path.name}") from exc
         page_spans = ()
 
-    normalized_text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
+    normalized_text = _normalize_newlines(text).strip()
     if not normalized_text:
         raise ValueError(f"No extractable text found in: {path.name}")
 
@@ -52,6 +52,10 @@ def parse_document(file_path: str | Path) -> ParsedDocument:
     )
 
 
+def _normalize_newlines(value: str) -> str:
+    return value.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def _parse_pdf(path: Path) -> tuple[str, tuple[PageSpan, ...]]:
     try:
         from pypdf import PdfReader
@@ -64,7 +68,9 @@ def _parse_pdf(path: Path) -> tuple[str, tuple[PageSpan, ...]]:
     offset = 0
 
     for page_number, page in enumerate(reader.pages, start=1):
-        page_text = (page.extract_text() or "").strip()
+        # Normalize before measuring so page offsets already refer to the final
+        # document text; "\r\n" -> "\n" later would otherwise shift every span.
+        page_text = _normalize_newlines(page.extract_text() or "").strip()
         if not page_text:
             continue
         if page_texts:

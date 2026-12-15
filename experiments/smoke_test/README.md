@@ -14,7 +14,7 @@ Every revision must have an immutable source URL, source revision, source licens
 
 The repository currently includes schema templates and synthetic unit-test fixtures only. The official corpus and human-reviewed gold labels have not yet been populated. No benchmark result should be reported until the official data validates and all thirty question records have status manually_verified.
 
-VersionQA-Software is a candidate source corpus. Its dataset card describes 882 Markdown document versions and points to per-file source/license provenance. It is mixed-license, so review and record each selected version's actual license separately. Do not import its question/answer set as this project's gold questions.
+VersionQA-Software is a candidate source corpus. Its dataset card describes 882 document versions and points to per-file source/license provenance. It is mixed-license, so review and record each selected version's actual license separately. Do not import its question/answer set as this project's gold questions.
 
 ## Baselines
 
@@ -33,7 +33,7 @@ For a query with G gold evidence records and R the top five retrieved records:
 - **Strict version accuracy** (current/historical only) = 1 if the top-ranked result is a chunk from the target logical document and target version, otherwise 0.
 - **Interval-correct temporal accuracy** (current/historical only) = 1 if the top-ranked chunk is from the target document and its [valid_from, valid_to) interval contains target_valid_time, otherwise 0.
 - **Implicit-change evidence hit** (implicit-change only) = 1 if at least one gold delta is in the top five, otherwise 0.
-- **Stale-version retrieval rate** = stale chunk results / all retrieved chunk results in the top five. A retrieved chunk is stale if its version interval does not contain the query's target valid time. It is null when no chunks were retrieved.
+- **Stale-version retrieval rate** = stale chunk results from the target logical document / all retrieved chunk results from that same document in the top five. A retrieved chunk is stale if its own version interval does not contain the query's target valid time. This is scoped to the target lineage because unrelated documents have independent validity timelines. It is null when no chunks from the target document were retrieved.
 - **Indexing time** is measured independently of retrieval. **Query latency** measures the retrieval call only; opening the database and building logical-ID maps are outside the timer. p50 and p95 use linear interpolation.
 
 This is a retrieval-only experiment. It does not report generated-answer accuracy, citation-verification accuracy, or conformal coverage.

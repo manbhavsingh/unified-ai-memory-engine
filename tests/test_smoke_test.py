@@ -130,6 +130,52 @@ def test_manifest_and_gold_evidence_validate_with_exact_quotes(tmp_path: Path):
     ) == []
 
 
+def test_manifest_rejects_revisions_listed_out_of_valid_time_order(tmp_path: Path):
+    bundle = make_bundle(tmp_path)
+    manifest = bundle.manifest
+    manifest["documents"][0]["versions"].reverse()
+    bundle.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    reordered = load_bundle(bundle.manifest_path, bundle.questions_path, repo_root=tmp_path)
+    errors = validate_bundle(
+        reordered, expected_documents=1, expected_questions=3
+    )
+    assert any("strictly increasing valid_from order" in error for error in errors)
+
+
+def test_stale_rate_ignores_unrelated_document_timelines():
+    question = {
+        "category": "current",
+        "document_id": "doc-a",
+        "target_version_label": "v2",
+        "target_valid_time": "2025-03-01T00:00:00Z",
+        "gold_evidence": [{
+            "evidence_type": "chunk", "document_id": "doc-a",
+            "version_label": "v2", "quote": "current fact",
+        }],
+    }
+    retrieved = [
+        {
+            "evidence_type": "chunk", "document_id": "doc-b",
+            "version_label": "old", "text": "unrelated document result",
+        },
+        {
+            "evidence_type": "chunk", "document_id": "doc-a",
+            "version_label": "v1", "text": "superseded target document result",
+        },
+        {
+            "evidence_type": "chunk", "document_id": "doc-a",
+            "version_label": "v2", "text": "current fact",
+        },
+    ]
+    intervals = {
+        ("doc-a", "v1"): ("2025-01-01T00:00:00+00:00", "2025-02-01T00:00:00+00:00"),
+        ("doc-a", "v2"): ("2025-02-01T00:00:00+00:00", None),
+        ("doc-b", "old"): ("2024-01-01T00:00:00+00:00", "2024-06-01T00:00:00+00:00"),
+    }
+    result = query_metrics(question, retrieved, version_intervals=intervals)
+    assert result["stale_version_rate"] == 0.5
+
+
 def test_manifest_rejects_hash_mismatch_and_unreviewed_questions(tmp_path: Path):
     bundle = make_bundle(tmp_path)
     snapshot = bundle.repo_root / bundle.manifest["documents"][0]["versions"][0]["snapshot_path"]

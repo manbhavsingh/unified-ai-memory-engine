@@ -43,7 +43,9 @@ def make_bundle(tmp_path: Path):
             "snapshot_path": relative_path,
             "sha256": sha256_file(path),
             "license": "CC-BY-4.0",
+            "license_url": "https://example.test/license",
             "attribution": "Example documentation for test use",
+            "source_revision": label,
             "valid_from_basis": "release_published_at",
             "valid_from_evidence": f"https://example.test/releases/{label}",
         })

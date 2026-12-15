@@ -123,10 +123,19 @@ def _make_run(
 def _ensure_indexes(bundle: DatasetBundle, run_dir: Path, baseline: str) -> dict[str, Any]:
     stats_path = run_dir / "index_stats.json"
     stats = json.loads(stats_path.read_text(encoding="utf-8")) if stats_path.exists() else {}
-    if baseline == "b1" and not (run_dir / "b1.sqlite").exists():
-        stats["b1"] = build_b1_index(bundle, run_dir / "b1.sqlite")
-    if baseline in {"b2", "b3"} and not (run_dir / "b2.sqlite").exists():
-        stats["b2"] = build_b2_index(bundle, run_dir / "b2.sqlite")
+    target = "b1" if baseline == "b1" else "b2"
+    db_path = run_dir / f"{target}.sqlite"
+    if db_path.exists() and target not in stats:
+        raise ValueError(
+            f"{db_path} exists without completed index statistics; "
+            "the prior indexing attempt may have been interrupted. Use a new run ID."
+        )
+    if target not in stats:
+        stats[target] = (
+            build_b1_index(bundle, db_path)
+            if target == "b1"
+            else build_b2_index(bundle, db_path)
+        )
     if stats:
         _json_write(stats_path, stats)
     return stats

@@ -2,7 +2,7 @@ name: Python tests
 
 on:
   push:
-    branches: ["main", "feat/**"]
+    branches: ["main", "feat/**", "veridiff-v1"]
   pull_request:
     branches: ["main"]
 

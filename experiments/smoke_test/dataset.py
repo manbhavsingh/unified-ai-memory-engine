@@ -109,6 +109,7 @@ def validate_bundle(
         )
 
     document_by_id: dict[str, dict[str, Any]] = {}
+    canonical_uris: set[str] = set()
     version_text: dict[tuple[str, str], str] = {}
     version_start: dict[tuple[str, str], datetime] = {}
     version_order: dict[str, list[str]] = {}
@@ -129,6 +130,11 @@ def validate_bundle(
         for field in ("canonical_uri", "source_id", "project", "title"):
             if not isinstance(doc.get(field), str) or not doc[field].strip():
                 errors.append(f"{prefix}.{field} is required")
+        canonical_uri = doc.get("canonical_uri")
+        if isinstance(canonical_uri, str) and canonical_uri in canonical_uris:
+            errors.append(f"duplicate canonical_uri: {canonical_uri}")
+        elif isinstance(canonical_uri, str):
+            canonical_uris.add(canonical_uri)
         versions = doc.get("versions")
         if not isinstance(versions, list) or not 3 <= len(versions) <= 4:
             errors.append(f"{prefix}.versions must contain 3 or 4 revisions")
@@ -158,14 +164,21 @@ def validate_bundle(
 
             required = (
                 "source_url", "retrieved_at", "snapshot_path", "sha256",
-                "license", "attribution", "valid_from_basis", "valid_from_evidence",
+                "license", "license_url", "attribution", "source_revision", "valid_from_basis", "valid_from_evidence",
             )
             for field in required:
                 if not isinstance(version.get(field), str) or not version[field].strip():
                     errors.append(f"{vp}.{field} is required")
             source_url = version.get("source_url", "")
-            if source_url and not source_url.startswith(("https://", "http://")):
-                errors.append(f"{vp}.source_url must be an http(s) URL")
+            license_url = version.get("license_url", "")
+            valid_from_evidence = version.get("valid_from_evidence", "")
+            for field, url_value in (
+                ("source_url", source_url),
+                ("license_url", license_url),
+                ("valid_from_evidence", valid_from_evidence),
+            ):
+                if url_value and not url_value.startswith(("https://", "http://")):
+                    errors.append(f"{vp}.{field} must be an http(s) URL")
             try:
                 _timestamp(version.get("retrieved_at"), f"{vp}.retrieved_at")
             except ValueError as exc:

@@ -226,6 +226,33 @@ def test_delta_evidence_match_uses_both_sides_of_transition():
     assert evidence_matches(gold, result)
 
 
+def test_added_and_removed_delta_gold_evidence_match():
+    from experiments.smoke_test.metrics import evidence_matches
+
+    added_gold = {
+        "evidence_type": "delta", "document_id": "d",
+        "from_version_label": "v1", "to_version_label": "v2",
+        "change_type": "ADDED", "new_quote": "Added API endpoint",
+    }
+    added_result = {
+        "evidence_type": "delta", "document_id": "d",
+        "from_version_label": "v1", "to_version_label": "v2",
+        "change_type": "ADDED", "text": "[API | ADDED] | New: Added API endpoint",
+    }
+    removed_gold = {
+        "evidence_type": "delta", "document_id": "d",
+        "from_version_label": "v1", "to_version_label": "v2",
+        "change_type": "REMOVED", "old_quote": "Deprecated API endpoint",
+    }
+    removed_result = {
+        "evidence_type": "delta", "document_id": "d",
+        "from_version_label": "v1", "to_version_label": "v2",
+        "change_type": "REMOVED", "text": "[API | REMOVED] | Old: Deprecated API endpoint",
+    }
+    assert evidence_matches(added_gold, added_result)
+    assert evidence_matches(removed_gold, removed_result)
+
+
 def test_checkpoint_resume_is_idempotent_and_fingerprint_bound(tmp_path: Path):
     path = tmp_path / "per_query.jsonl"
     record = {

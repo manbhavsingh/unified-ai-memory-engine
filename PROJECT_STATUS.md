@@ -1,7 +1,8 @@
 # Project Status
 
 **Project:** VeriDiff-RAG  
-**Active branch:** veridiff-v1  
+**Active baseline:** veridiff-v1  
+**File-ingestion work:** feat/file-ingestion-veridiff (PR #4)  
 **Research phase:** deterministic core and zero-GPU smoke test
 
 ## Direction decision
@@ -32,14 +33,16 @@ The inherited document store replaces chunks when the same source changes; the V
 
 ## Verification status
 
-- The inherited feat/document-ingestion branch previously reported 18 passing tests in GitHub Actions.
-- New VeriDiff tests are committed, but a current run on veridiff-v1 has not yet been observed.
-- Do not claim the current branch passes until running python -m pytest -q in Codespaces or confirming the corresponding GitHub Actions run.
+- GitHub Actions run [49518868300](https://github.com/manbhavsingh/veridiff-rag/actions/runs/49518868300) on `feat/file-ingestion-veridiff` completed successfully: **73 tests passed** on Python 3.11.18.
+- The run includes the original 36 tests and 37 new file-ingestion tests.
+- This feature branch and its passing run are awaiting PR review/merge; the default `main` branch has not yet received these changes.
 
 ## Immediate milestone: zero-GPU hypothesis smoke test
 
 - [ ] Run the full test suite on veridiff-v1 and fix failures.
-- [ ] Integrate the inherited PDF/TXT/Markdown parsers with immutable version ingestion.
+- [x] Integrate the inherited PDF/TXT/Markdown parsers with immutable version ingestion (`VeriDiffEngine.ingest_file`).
+- [x] Persist nullable PDF `page_start` / `page_end` ranges on versioned chunks with an idempotent SQLite migration.
+- [x] Normalize each extracted PDF page before computing offsets so page spans match normalized text.
 - [ ] Build a small corpus of 10 versioned documentation pages, 3–4 versions each.
 - [ ] Prepare 30 manually verified questions: 10 current, 10 historical, 10 implicit-change.
 - [ ] Compare flat FTS5/BM25 against bitemporal-scoped FTS5 plus materialized delta retrieval.
@@ -54,7 +57,6 @@ The inherited document store replaces chunks when the same source changes; the V
 - Claim-level citation verification and split-conformal calibration.
 - Pointer repair and calibrated abstention.
 - Retroactive correction workflow.
-- PDF/TXT ingestion through the versioned API.
 
 ## Resource constraints
 

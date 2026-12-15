@@ -51,7 +51,14 @@ def evidence_matches(gold: dict[str, Any], result: dict[str, Any]) -> bool:
         text = _normalise(result.get("text", ""))
         old_quote = _normalise(gold.get("old_quote", ""))
         new_quote = _normalise(gold.get("new_quote", ""))
-        return bool(old_quote and new_quote and old_quote in text and new_quote in text)
+        change_type = gold.get("change_type")
+        if change_type == "ADDED":
+            return bool(new_quote and new_quote in text)
+        if change_type == "REMOVED":
+            return bool(old_quote and old_quote in text)
+        if change_type == "MODIFIED":
+            return bool(old_quote and new_quote and old_quote in text and new_quote in text)
+        return False
     return False
 
 

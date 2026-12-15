@@ -253,6 +253,49 @@ def test_added_and_removed_delta_gold_evidence_match():
     assert evidence_matches(removed_gold, removed_result)
 
 
+def test_temporal_delta_search_respects_recorded_as_of(tmp_path: Path):
+    from app.veridiff.engine import VeriDiffEngine
+
+    engine = VeriDiffEngine(tmp_path / "temporal.db")
+    uri = "https://example.test/docs/retention"
+    first = engine.ingest(
+        uri,
+        "# Retention\n\nThe retention period is 30 days.\n",
+        valid_from="2025-01-01T00:00:00Z",
+        version_label="v1",
+    )
+    first_recorded = engine.store.list_versions(uri)[0]["recorded_at"]
+    second = engine.ingest(
+        uri,
+        "# Retention\n\nThe retention period is 90 days.\n",
+        valid_from="2025-02-01T00:00:00Z",
+        version_label="v2",
+    )
+    second_recorded = engine.store.list_versions(uri)[1]["recorded_at"]
+
+    historically_known = engine.search_changes(
+        "retention 90 days",
+        as_of="2025-03-01T00:00:00Z",
+        recorded_as_of=first_recorded,
+    )
+    currently_known = engine.search_changes(
+        "retention 90 days",
+        as_of="2025-03-01T00:00:00Z",
+        recorded_as_of=second_recorded,
+    )
+    before_effective_time = engine.search_changes(
+        "retention 90 days",
+        as_of="2025-01-15T00:00:00Z",
+        recorded_as_of=second_recorded,
+    )
+
+    assert first["changed"] is True and second["changed"] is True
+    assert historically_known == []
+    assert currently_known
+    assert currently_known[0]["effective_at"] == "2025-02-01T00:00:00.000000+00:00"
+    assert before_effective_time == []
+
+
 def test_checkpoint_resume_is_idempotent_and_fingerprint_bound(tmp_path: Path):
     path = tmp_path / "per_query.jsonl"
     record = {

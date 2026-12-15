@@ -42,6 +42,10 @@ def make_bundle(tmp_path: Path):
             "retrieved_at": "2026-12-15T10:00:00Z",
             "snapshot_path": relative_path,
             "sha256": sha256_file(path),
+            "license": "CC-BY-4.0",
+            "attribution": "Example documentation for test use",
+            "valid_from_basis": "release_published_at",
+            "valid_from_evidence": f"https://example.test/releases/{label}",
         })
     manifest = {
         "schema_version": 1,

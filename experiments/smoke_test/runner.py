@@ -14,11 +14,10 @@ from pathlib import Path
 from typing import Any
 
 from experiments.smoke_test.baselines import (
+    B1Adapter,
+    B2Adapter,
     build_b1_index,
     build_b2_index,
-    retrieve_b1,
-    retrieve_b2,
-    retrieve_b3,
     version_intervals,
 )
 from experiments.smoke_test.checkpoint import append_checkpoint, read_completed
@@ -128,17 +127,23 @@ def run_baseline(
     checkpoint_path = run_dir / baseline / "per_query.jsonl"
     completed = read_completed(checkpoint_path, config_fingerprint)
     intervals = version_intervals(bundle)
+    # Open databases and build logical-ID maps once, outside query-latency timing.
+    adapter: Any
+    if baseline == "b1":
+        adapter = B1Adapter(bundle, run_dir / "b1.sqlite")
+    else:
+        adapter = B2Adapter(bundle, run_dir / "b2.sqlite")
 
     for question in bundle.questions:
         if question["query_id"] in completed:
             continue
         started = time.perf_counter()
         if baseline == "b1":
-            retrieved = retrieve_b1(bundle, run_dir / "b1.sqlite", question, top_k=top_k)
+            retrieved = adapter.search(question, top_k=top_k)
         elif baseline == "b2":
-            retrieved = retrieve_b2(bundle, run_dir / "b2.sqlite", question, top_k=top_k)
+            retrieved = adapter.search_chunks(question, top_k=top_k)
         else:
-            retrieved = retrieve_b3(bundle, run_dir / "b2.sqlite", question, top_k=top_k)
+            retrieved = adapter.search_b3(question, top_k=top_k)
         latency_ms = (time.perf_counter() - started) * 1000.0
         metrics = query_metrics(
             question, retrieved, version_intervals=intervals, top_k=top_k

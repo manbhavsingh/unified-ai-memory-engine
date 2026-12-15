@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -16,13 +17,22 @@ from app.veridiff.engine import VeriDiffEngine
 from experiments.smoke_test.dataset import DatasetBundle
 
 
+def _utc_iso(value: str) -> str:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("timestamps must include an explicit timezone")
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
 def version_intervals(bundle: DatasetBundle) -> dict[tuple[str, str], tuple[str, str | None]]:
     intervals: dict[tuple[str, str], tuple[str, str | None]] = {}
     for doc in bundle.manifest["documents"]:
-        versions = sorted(doc["versions"], key=lambda item: item["valid_from"])
+        versions = sorted(doc["versions"], key=lambda item: _utc_iso(item["valid_from"]))
         for index, version in enumerate(versions):
-            end = versions[index + 1]["valid_from"] if index + 1 < len(versions) else None
-            intervals[(doc["doc_id"], version["version_label"])] = (version["valid_from"], end)
+            end = _utc_iso(versions[index + 1]["valid_from"]) if index + 1 < len(versions) else None
+            intervals[(doc["doc_id"], version["version_label"])] = (
+                _utc_iso(version["valid_from"]), end
+            )
     return intervals
 
 

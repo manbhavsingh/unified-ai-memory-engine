@@ -7,6 +7,7 @@ import hashlib
 import json
 import platform
 import sqlite3
+import subprocess
 import sys
 import time
 from datetime import datetime, timezone
@@ -43,12 +44,28 @@ def _json_write(path: Path, value: Any) -> None:
     )
 
 
-def _environment() -> dict[str, Any]:
+def _repository_commit(repo_root: Path) -> str | None:
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=repo_root,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=3,
+        )
+        return result.stdout.strip() or None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _environment(repo_root: Path) -> dict[str, Any]:
     return {
         "python": sys.version,
         "python_version": platform.python_version(),
         "platform": platform.platform(),
         "sqlite_version": sqlite3.sqlite_version,
+        "repository_commit": _repository_commit(repo_root),
         "run_timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -70,14 +87,16 @@ def _make_run(
     top_k: int,
 ) -> tuple[Path, str]:
     dataset_hash = manifest_fingerprint(bundle)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    chosen_id = run_id or f"{stamp}-{dataset_hash[:10]}"
+    code_commit = _repository_commit(bundle.repo_root)
+    commit_suffix = code_commit[:7] if code_commit else "nogit"
+    chosen_id = run_id or f"smoke-{dataset_hash[:10]}-{commit_suffix}"
     run_dir = results_root / chosen_id
     run_config = {
         "schema_version": 1,
         "run_id": chosen_id,
         "dataset_id": bundle.manifest["dataset_id"],
         "dataset_fingerprint": dataset_hash,
+        "repository_commit": code_commit,
         "manifest_path": str(bundle.manifest_path),
         "questions_path": str(bundle.questions_path),
         "top_k": top_k,
@@ -97,7 +116,7 @@ def _make_run(
             )
     else:
         _json_write(config_path, {**run_config, "config_fingerprint": config_fingerprint})
-        _json_write(run_dir / "environment.json", _environment())
+        _json_write(run_dir / "environment.json", _environment(bundle.repo_root))
     return run_dir, config_fingerprint
 
 

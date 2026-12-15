@@ -1,28 +1,20 @@
-# Keyword retrieval
+# Lexical Retrieval Baselines
 
-## Implementation
+## Inherited UAME v0.1 baseline
 
-`FTS5Retriever` provides a lexical retrieval baseline backed by SQLite FTS5. Chunks are indexed through insert/delete/update triggers, so the search index stays synchronized with the chunk table in the same SQLite transaction.
+FTS5Retriever provides lexical retrieval over the original documents/chunks tables. Query terms are safely quoted and combined with OR; SQLite bm25() ranks matches, with lower scores more relevant. Results retain document and chunk references and source offsets.
 
-The query is tokenized into words and safely quoted as FTS5 terms. Terms are combined with OR, then ranked using SQLite's `bm25()` function. Lower BM25 scores are more relevant. Results include the document title, source path, document/version IDs, chunk ID, offsets, page range, and score so a later answer layer can cite its evidence.
+This path remains the flat lexical baseline for experiments. It should not be treated as version-safe: the inherited ingestion store replaces chunks after an update and does not preserve all historical versions.
 
-## Usage
+## VeriDiff versioned retrieval
 
-```python
-from app.db.sqlite_store import SQLiteStore
-from app.retrieval.fts import FTS5Retriever
+The versioned implementation uses vd_chunks_fts for verbatim section chunks and vd_deltas_fts for materialized transition records. VeriDiffStore.search_chunks supports optional valid-time and recorded/system-time filters. VeriDiffStore.search_deltas retrieves transition evidence.
 
-store = SQLiteStore("data/memory_engine.db")
-retriever = FTS5Retriever(store)
-
-for result in retriever.search("stable memory architecture", top_k=5):
-    print(result.title, result.chunk_id, result.score)
-    print(result.text)
-```
+The initial smoke test should compare flat UAME FTS5/BM25 with version-scoped VeriDiff FTS5 and with version-scoped retrieval plus materialized deltas.
 
 ## Limitations
 
-- This is lexical retrieval, not semantic search.
-- Query terms are ORed; the first version does not implement phrase boosts, field filters, or query expansion.
-- Search quality depends on the chunk size and the corpus vocabulary.
+- Both paths currently use lexical FTS5 retrieval, not dense semantic search.
+- No cross-encoder reranker or query expansion is implemented.
+- Retrieval quality depends on corpus parsing, section alignment, query wording, and gold evidence annotation.
 - SQLite must be compiled with FTS5 support.
